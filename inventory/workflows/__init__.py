@@ -1,6 +1,6 @@
 from conductor.client.metadata_client import MetadataClient
 from conductor.client.workflow.executor.workflow_executor import WorkflowExecutor
-from orkes.inventory.workflows.pilot_random_fact import build_pilot_random_fact
+from inventory.workflows.pilot_random_fact import build_pilot_random_fact
 
 workflow_builders = [
     build_pilot_random_fact,
