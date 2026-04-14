@@ -1,0 +1,13 @@
+# Shared $defs that are automatically injected into any schema file that references them
+# via $ref: '#/$defs/<TypeName>'.
+#
+# Add reusable type definitions here as your schema library grows. Example:
+#
+# MySharedType:
+#   type: object
+#   properties:
+#     id:
+#       type: string
+#   required:
+#     - id
+{}

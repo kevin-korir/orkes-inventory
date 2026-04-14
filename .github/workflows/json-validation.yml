@@ -1,0 +1,29 @@
+name: Validate JSON Files
+
+on:
+  push:
+    paths:
+      - 'inventory/**/*.json'
+  pull_request:
+    paths:
+      - 'inventory/**/*.json'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-json:
+    name: Validate JSON files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+
+      - name: Find and validate JSON files
+        run: |
+          find inventory -name "*.json" | while read file; do
+            echo "Validating $file"
+            cat "$file" | jq empty || (echo "Invalid JSON in $file" && exit 1)
+          done

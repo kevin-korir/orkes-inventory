@@ -1,0 +1,8 @@
+# Default owners for everything in the repo
+*                    @kevin-korir
+
+# Workflow definitions — require domain expert review
+inventory/workflows/ @kevin-korir
+
+# CI/CD configuration — require platform team sign-off
+.github/             @kevin-korir

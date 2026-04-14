@@ -1,0 +1,12 @@
+.DS_Store
+.vscode/
+.idea
+*.pyc
+
+# Env file
+.env
+.venv/
+orkes-env/
+
+#claude doc
+CLAUDE.md
