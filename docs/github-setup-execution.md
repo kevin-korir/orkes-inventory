@@ -60,7 +60,7 @@ All workflow files pin actions to immutable commit SHAs. SHAs were resolved on 2
 gh api "repos/actions/checkout/git/ref/tags/v4" --jq '.object.sha,.object.type'
 gh api "repos/actions/setup-python/git/ref/tags/v5" --jq '.object.sha,.object.type'
 gh api "repos/astral-sh/ruff-action/git/ref/tags/v3" --jq '.object.sha,.object.type'
-# ruff-action v3 is an annotated tag — dereference:
+# ruff-action v3 is an annotated tag object — dereference it:
 gh api "repos/astral-sh/ruff-action/git/tags/146cd51f235777a9bc491eead18e0d5a4b05406a" --jq '.object.sha'
 gh api "repos/SonarSource/sonarqube-scan-action/git/ref/tags/v6.0.0" --jq '.object.sha,.object.type'
 ```
@@ -84,7 +84,7 @@ gh api "repos/SonarSource/sonarqube-scan-action/git/ref/tags/v6.0.0" --jq '.obje
 
 ### 1d. `.github/workflows/unit-tests.yml`
 
-New workflow added to run `pytest` against `helpers/test_tag_validator.py`. Triggers on push to `main` and PRs touching `helpers/**`, `inventory/**`, or `requirements.txt`. Uses SHA-pinned actions and a `concurrency` group to cancel in-progress runs on new pushes. Job name is `Unit tests` — this is the exact string used as the required status check context in the branch protection ruleset.
+New workflow added to run `pytest` against `helpers/test_tag_validator.py`. Triggers on push to `main` and PRs touching `helpers/**`, `inventory/**`, or `requirements.txt`. Uses SHA-pinned actions and a `concurrency` group to cancel in-progress runs on new pushes. Job name is `Unit tests` — this is the exact string used as the required status check context in branch protection.
 
 ### 1e. `.github/dependabot.yml`
 
@@ -111,20 +111,23 @@ PR template with checklist covering: `make inventory-validation`, `make check-py
 
 **Rationale:** The repository had no prior commits (freshly initialised during cleanup). All files were already staged. No history was discarded.
 
+Pre-wipe inspection results:
+- `git log --oneline -5` returned: `fatal: your current branch 'main' does not have any commits yet`
+- `git status` showed all project files staged as new files, no prior commits
+
 **Commands executed:**
 
 ```bash
 cd "C:/Users/kevin.korir_cloudfac/Documents/Orkes/orkes"
 
-# Verify state before wiping
-git log --oneline -5   # "fatal: your current branch 'main' does not have any commits yet"
-git status             # showed all project files staged, no prior commits
+# Stage the two files edited after initial staging
+git add .github/CODEOWNERS docs/github-setup-execution.md
 
-# The repo was already clean — no wipe needed
-# Stage and commit
-git add .
+# Initial commit
 git commit -m "Initial commit: Orkes Conductor inventory"
 ```
+
+Result: `[main (root-commit) 33d0ed1] Initial commit: Orkes Conductor inventory` — 40 files changed, 3486 insertions.
 
 ---
 
@@ -144,27 +147,37 @@ git remote add origin https://github.com/kevin-korir/orkes-inventory.git
 git push -u origin main
 ```
 
-**Result:** Repository created at `https://github.com/kevin-korir/orkes-inventory`
+**Result:** Repository created and initial commit pushed to `https://github.com/kevin-korir/orkes-inventory`
 
 ---
 
 ## Phase 4: Repository Settings
 
-**Command:**
+The `gh repo edit` `--disable-merge-commit` and `--disable-rebase-merge` flags do not exist in this version of the `gh` CLI. The boolean form is required instead.
+
+**Command executed:**
 
 ```bash
 gh repo edit kevin-korir/orkes-inventory \
   --delete-branch-on-merge \
   --enable-squash-merge \
-  --disable-merge-commit \
-  --disable-rebase-merge \
+  --enable-merge-commit=false \
+  --enable-rebase-merge=false \
   --enable-auto-merge
 ```
 
-**Settings applied:**
-- Auto-delete head branches after merge: enabled
-- Allowed merge types: squash only (merge commits and rebase disabled)
-- Auto-merge: enabled (PRs merge automatically once all checks pass and required review is given)
+**Settings confirmed (via `gh repo view --json`):**
+
+| Setting | Value |
+| ------- | ----- |
+| `squashMergeAllowed` | `true` |
+| `mergeCommitAllowed` | `false` |
+| `rebaseMergeAllowed` | `false` |
+| `deleteBranchOnMerge` | `true` |
+| `visibility` | `PRIVATE` |
+| `defaultBranchRef.name` | `main` |
+
+> Note: `autoMergeAllowed` is not returned by `gh repo view --json` but was enabled by the `--enable-auto-merge` flag.
 
 ---
 
@@ -180,7 +193,7 @@ gh label create "inventory"      --repo kevin-korir/orkes-inventory --color "d93
 gh label create "ci"             --repo kevin-korir/orkes-inventory --color "006b75" --description "CI/CD change" --force
 ```
 
-**Labels created:**
+**Labels created (confirmed via `gh label list`):**
 
 | Label | Colour | Purpose |
 | ----- | ------ | ------- |
@@ -194,37 +207,79 @@ gh label create "ci"             --repo kevin-korir/orkes-inventory --color "006
 
 ## Phase 6: GitHub Environments
 
-### `dev` environment
+> **Plan limitation:** Environment protection rules (wait timer, required reviewers, deployment branch policy) require **GitHub Team or Enterprise** plan. They are not available on the free personal plan. Both environments were created without protection rules.
+
+**Commands executed:**
 
 ```bash
-gh api repos/kevin-korir/orkes-inventory/environments/dev \
-  --method PUT \
-  --field wait_timer=0
+gh api repos/kevin-korir/orkes-inventory/environments/dev --method PUT
+gh api repos/kevin-korir/orkes-inventory/environments/prod --method PUT
 ```
 
-Configuration:
-- No wait timer
-- No required reviewers
-- All branches can deploy
+**Result (confirmed via `gh api repos/kevin-korir/orkes-inventory/environments`):**
 
-### `prod` environment
+- `dev` environment created (id: 14121026224)
+- `prod` environment created (id: 14121053791)
 
-```bash
-gh api repos/kevin-korir/orkes-inventory/environments/prod \
-  --method PUT \
-  --field wait_timer=10 \
-  --field 'deployment_branch_policy={"protected_branches":true,"custom_branch_policies":false}'
-```
+Both have `protection_rules: []` and `deployment_branch_policy: null`.
 
-Configuration:
-- 10-minute wait timer (allows time to cancel an accidental deployment)
-- Protected branches only (only `main` can deploy to `prod`)
+**Manual steps when upgraded to GitHub Team:**
+1. Go to https://github.com/kevin-korir/orkes-inventory/settings/environments
+2. Click `prod` > configure:
+   - Wait timer: 10 minutes
+   - Deployment branch policy: Protected branches only
+   - Required reviewers: add `kevin-korir` or collaborators
 
 ---
 
-## Phase 7: Branch Protection Ruleset
+## Phase 7: Branch Protection
 
-A Ruleset (modern API, replacing legacy branch protection) protecting `refs/heads/main`:
+> **Plan limitation:** Both the modern Rulesets API and the legacy branch protection API return HTTP 403 for private repositories on the free personal GitHub plan. An upgrade to **GitHub Pro** (or making the repository public) is required to apply branch protection programmatically.
+
+**Attempted commands (both failed with HTTP 403):**
+
+```bash
+# Attempt 1: Rulesets API (modern)
+gh api repos/kevin-korir/orkes-inventory/rulesets --method POST --input - <<'EOF'
+{ ... }
+EOF
+# Error: "Upgrade to GitHub Pro or make this repository public to enable this feature."
+
+# Attempt 2: Legacy branch protection API
+gh api repos/kevin-korir/orkes-inventory/branches/main/protection --method PUT --input - <<'EOF'
+{ ... }
+EOF
+# Error: "Upgrade to GitHub Pro or make this repository public to enable this feature."
+```
+
+**Manual setup required** — go to https://github.com/kevin-korir/orkes-inventory/settings/branches and add a branch protection rule for `main` with:
+
+| Rule | Setting |
+| ---- | ------- |
+| Require a pull request before merging | Enabled |
+| Required approving reviews | 1 |
+| Dismiss stale pull request approvals | Enabled |
+| Require review from Code Owners | Enabled |
+| Require approval of the most recent reviewable push | Enabled |
+| Require status checks to pass | Enabled (strict) |
+| Required status checks | `Lint & Format check`, `Inventory validation`, `Validate JSON files`, `Unit tests`, `Scan` |
+| Require linear history | Enabled |
+| Allow force pushes | Disabled |
+| Allow deletions | Disabled |
+
+**Required status check contexts (must match job `name:` fields exactly):**
+
+| Check context | Workflow file | Job `name:` field |
+| ------------- | ------------- | ----------------- |
+| `Lint & Format check` | `python-validation.yml` | `validate-python` |
+| `Inventory validation` | `inventory-validation.yml` | `validate` |
+| `Validate JSON files` | `json-validation.yml` | `validate-json` |
+| `Unit tests` | `unit-tests.yml` | `test` |
+| `Scan` | `ci-sonar.yaml` | `run-scan` |
+
+> The `context` value must match the job's `name:` field in the workflow YAML, not the workflow name or job ID.
+
+**Alternative: use a Ruleset if you upgrade to GitHub Pro**
 
 ```bash
 gh api repos/kevin-korir/orkes-inventory/rulesets \
@@ -272,33 +327,16 @@ gh api repos/kevin-korir/orkes-inventory/rulesets \
 EOF
 ```
 
-**Rules applied to `main`:**
-
-| Rule | Detail |
-| ---- | ------ |
-| Branch deletion | Blocked |
-| Force push | Blocked (`non_fast_forward`) |
-| Linear history | Required (enforces squash merges) |
-| Pull request | Required — 1 approving review, dismiss stale on push, CODEOWNERS review required, last-push approval required |
-| Required status checks | Strict — all 5 CI checks must pass on the latest commit |
-
-**Required status check contexts (must match job `name:` fields exactly):**
-
-| Check context | Workflow file | Job `name:` field |
-| ------------- | ------------- | ----------------- |
-| `Lint & Format check` | `python-validation.yml` | `validate-python` job, `name: Lint & Format check` |
-| `Inventory validation` | `inventory-validation.yml` | `validate` job, `name: Inventory validation` |
-| `Validate JSON files` | `json-validation.yml` | `validate-json` job, `name: Validate JSON files` |
-| `Unit tests` | `unit-tests.yml` | `test` job, `name: Unit tests` |
-| `Scan` | `ci-sonar.yaml` | `run-scan` job, `name: Scan` |
-
-> Note: The `context` value in `required_status_checks` must match the job's `name:` field in the workflow YAML, not the workflow name or job ID.
-
 ---
 
 ## Manual Steps Remaining
 
-The following items cannot be automated and must be completed via the GitHub UI or by running `gh secret set` with the actual credential values:
+The following items cannot be automated and must be completed via the GitHub UI or by running `gh secret set` with the actual credential values.
+
+### Branch Protection (requires GitHub UI — free plan limitation)
+
+- [ ] Go to https://github.com/kevin-korir/orkes-inventory/settings/branches
+- [ ] Add branch protection rule for `main` with the settings listed in Phase 7 above
 
 ### Secrets
 
@@ -329,12 +367,12 @@ gh secret set CONDUCTOR_AUTH_KEY   --repo kevin-korir/orkes-inventory --env prod
 gh secret set CONDUCTOR_AUTH_SECRET --repo kevin-korir/orkes-inventory --env prod
 ```
 
-### Required Reviewers for `prod`
+### Environment Protection for `prod` (requires GitHub Team — upgrade required)
 
 - [ ] Go to https://github.com/kevin-korir/orkes-inventory/settings/environments
-- [ ] Click `prod` > "Required reviewers"
-- [ ] Add yourself (`kevin-korir`) or any collaborators who should approve prod deployments
-- [ ] Save protection rules
+- [ ] Click `prod` > set wait timer to 10 minutes
+- [ ] Set deployment branch policy to "Protected branches only"
+- [ ] Add required reviewers (`kevin-korir` or collaborators)
 
 ### SonarCloud Connection
 
@@ -343,7 +381,26 @@ gh secret set CONDUCTOR_AUTH_SECRET --repo kevin-korir/orkes-inventory --env pro
 - [ ] Confirm the project key is `orkes` and the org is `cloudfactory` (as referenced in `sonar-project.properties` and README badges)
 - [ ] If the project key or org needs changing, update `sonar-project.properties` accordingly
 
-> The `Scan` required status check will fail on every PR until `SONAR_TOKEN` is set and the SonarCloud project is linked.
+> The `Scan` status check will fail on every PR until `SONAR_TOKEN` is set and SonarCloud is linked.
+
+---
+
+## Current Repository State
+
+| Item | Status |
+| ---- | ------ |
+| Repository | `https://github.com/kevin-korir/orkes-inventory` (private) |
+| Default branch | `main` |
+| Merge strategy | Squash only (merge commits and rebase disabled) |
+| Branch auto-delete | Enabled |
+| Auto-merge | Enabled |
+| Environments | `dev` and `prod` created (no protection rules — free plan) |
+| Branch protection | **Pending** — requires GitHub UI (free plan limitation) |
+| CODEOWNERS | `.github/CODEOWNERS` — `@kevin-korir` |
+| PR template | `.github/PULL_REQUEST_TEMPLATE.md` |
+| Dependabot | Weekly for `github-actions` and `pip` |
+| Labels | 5 custom labels created |
+| SonarCloud | Configured in code — requires `SONAR_TOKEN` secret and project link |
 
 ---
 
@@ -364,13 +421,12 @@ Use this checklist to confirm everything is working after completing the manual 
 - [ ] `.github/PULL_REQUEST_TEMPLATE.md` present
 - [ ] Repository settings: squash-only merge, delete branch on merge, auto-merge enabled
 - [ ] Environment `dev` created (Settings > Environments)
-- [ ] Environment `prod` created with 10-minute wait timer and protected-branches policy
-- [ ] Required reviewers added to `prod` environment (manual)
-- [ ] Ruleset `protect-main` active (Settings > Rules > Rulesets)
+- [ ] Environment `prod` created (Settings > Environments)
+- [ ] Branch protection rule applied to `main` (Settings > Branches) — manual
 - [ ] Labels created: `dependencies`, `github-actions`, `python`, `inventory`, `ci`
-- [ ] `SONAR_TOKEN` repo secret added (manual)
-- [ ] `dev` environment secrets added (manual)
-- [ ] `prod` environment secrets added (manual)
-- [ ] SonarCloud project linked to `kevin-korir/orkes-inventory` (manual)
-- [ ] Open a test PR — confirm all 5 status checks run, 1 review required, CODEOWNERS triggered
+- [ ] `SONAR_TOKEN` repo secret added — manual
+- [ ] `dev` environment secrets added — manual
+- [ ] `prod` environment secrets added — manual
+- [ ] SonarCloud project linked to `kevin-korir/orkes-inventory` — manual
+- [ ] Open a test PR — confirm all 5 status checks run
 - [ ] Trigger `inventory-registration.yml` (workflow_dispatch) against `dev` — confirm it succeeds
