@@ -1,4 +1,7 @@
 -include .env
+export CONDUCTOR_SERVER_URL
+export CONDUCTOR_AUTH_KEY
+export CONDUCTOR_AUTH_SECRET
 ################################################################################################################################
 ##
 ##    Linters
@@ -17,10 +20,10 @@ check-python-code:
 
 .PHONY: inventory-registration
 inventory-registration:
-	@python3 main.py --register
+	@python main.py --register
 
 .PHONY: inventory-validation
 inventory-validation:
-	@python3 main.py --validate
+	@python main.py --validate
 
 
