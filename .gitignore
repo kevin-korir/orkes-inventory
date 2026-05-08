@@ -2,6 +2,7 @@
 .vscode/
 .idea
 *.pyc
+.claude/
 
 # Env file
 .env
@@ -10,3 +11,10 @@ orkes-env/
 
 #claude doc
 CLAUDE.md
+
+# Orkes environment variable files (contain real secret values — never commit)
+inventory/environment/*
+!inventory/environment/__init__.py
+docs/
+client_secret.json
+
