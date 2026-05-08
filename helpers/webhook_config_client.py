@@ -40,7 +40,10 @@ class WebhookClient:
     def __init__(self, configuration: Configuration):
         self.api_url = configuration.host
         self.token = None
-        if configuration.authentication_settings is not None:
+        if (
+            configuration.authentication_settings is not None
+            and configuration.authentication_settings.key_id
+        ):
             self.token = generate_token(
                 configuration.host,
                 configuration.authentication_settings.key_id,

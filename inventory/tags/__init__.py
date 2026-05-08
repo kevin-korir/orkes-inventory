@@ -59,6 +59,6 @@ ENVIRONMENT_NAME_STAGING_TAG = MetadataTag(key="EnvironmentName", value="staging
 ENVIRONMENT_NAME_DEVELOPMENT_TAG = MetadataTag(key="EnvironmentName", value="development")
 ENVIRONMENT_NAME_UAT_TAG = MetadataTag(key="EnvironmentName", value="uat")
 
-# Client tags: (e.g. internal, texada, fusion, infarm, etc.)
+# Client tags
 CLIENT_INTERNAL_TAG = MetadataTag(key="Client", value="internal")
 CLIENT_DEMO_TAG = MetadataTag(key="Client", value="demo")

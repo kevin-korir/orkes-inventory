@@ -1,10 +1,12 @@
 from conductor.client.metadata_client import MetadataClient
 from conductor.client.workflow.executor.workflow_executor import WorkflowExecutor
 
-from inventory.workflows.pilot_random_fact import build_pilot_random_fact
+from inventory.workflows.check_job_title import build_check_job_title
+from inventory.workflows.email_creation_humaans import build_email_creation_humaans
 
 workflow_builders = [
-    build_pilot_random_fact,
+    build_check_job_title,
+    build_email_creation_humaans,
 ]
 
 
